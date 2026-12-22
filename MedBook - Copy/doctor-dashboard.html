@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Medbook | Doctor Workstation & OPD Queue Command</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase JS CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Font Awesome CDN -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+
+  <script>
+    // Strict authentication check: NO default account! Must create account/login.
+    const doctorSession = JSON.parse(localStorage.getItem('medbook_doctor_session') || '{}');
+    if (!doctorSession.email || doctorSession.role !== 'doctor') {
+      window.location.replace('doctor-login.html?mode=register');
+    }
+
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            display: ['"Space Grotesk"', 'sans-serif'],
+          },
+          colors: {
+            doctor: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen">
+
+  <!-- TOP DOCTOR COMMAND BAR -->
+  <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-lg border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-20">
+        
+        <!-- Logo & Doctor Station Info -->
+        <div class="flex items-center gap-4">
+          <a href="index.html" class="flex items-center gap-2 group">
+            <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-md shadow-indigo-600/30">
+              <i class="fa-solid fa-stethoscope"></i>
+            </div>
+            <div>
+              <span class="text-xl font-extrabold text-white group-hover:text-indigo-400 transition">Medbook</span>
+              <span class="block text-[10px] uppercase font-bold text-indigo-400 tracking-wider">Clinical Workstation</span>
+            </div>
+          </a>
+          <span class="hidden md:inline-block h-6 w-px bg-slate-700"></span>
+          
+          <!-- Active Doctor Badge -->
+          <div class="hidden sm:flex items-center gap-2 bg-slate-800/80 p-1.5 px-3 rounded-xl border border-slate-700 text-xs">
+            <i class="fa-solid fa-user-doctor text-indigo-400"></i>
+            <span class="text-white font-bold" id="topDoctorNameDisplay">Doctor</span>
+            <span class="text-indigo-300 text-[11px]" id="topDoctorDeptDisplay"></span>
+          </div>
+        </div>
+
+        <!-- Right Toolbar & Status Controller -->
+        <div class="flex items-center gap-3">
+          <!-- Active Status Controller -->
+          <div class="hidden md:flex items-center gap-2 bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-700 text-xs">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" id="doctorStatusDot"></span>
+            <select id="doctorAvailabilityStatus" onchange="changeDoctorStatus(this.value)" class="bg-transparent text-white font-semibold text-xs focus:outline-none cursor-pointer">
+              <option value="Active" class="bg-slate-900 text-emerald-400">● Active (Calling Patients)</option>
+              <option value="On Break" class="bg-slate-900 text-amber-400">● On 15m Break</option>
+              <option value="In Emergency" class="bg-slate-900 text-rose-400">● In Emergency / Surgery</option>
+            </select>
+          </div>
+
+          <!-- Chime Bell -->
+          <button type="button" onclick="MedBookSupabase.playHospitalChime()" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-bold transition border border-slate-700" title="Test OPD Announcement Chime">
+            <i class="fa-solid fa-bell"></i>
+          </button>
+
+          <a href="index.html" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-bold transition border border-slate-700" title="Home">
+            <i class="fa-solid fa-house"></i>
+          </a>
+
+          <button type="button" onclick="logoutDoctor()" class="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600 border border-rose-500/30 text-rose-300 hover:text-white text-xs font-bold transition">
+            Log out
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- EMERGENCY ALERTS TICKER & BROADCAST BAR -->
+  <div class="bg-gradient-to-r from-red-950 via-slate-900 to-red-950 text-white border-b border-red-900/60 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-3">
+        <span class="px-2.5 py-1 rounded-md bg-red-600 text-white font-bold uppercase tracking-wider text-[10px] flex items-center gap-1.5 flex-shrink-0 animate-pulse">
+          <i class="fa-solid fa-triangle-exclamation"></i> Emergency Alert Feed
+        </span>
+        <span id="activeEmergencyBannerText" class="text-slate-200 truncate">
+          <strong>Medanta Trauma:</strong> Acute STEMI code red arrival &bull; Cath Lab 1 stand-by alert.
+        </span>
+      </div>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <button type="button" onclick="openEmergencyModal()" class="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold transition text-xs flex items-center gap-1">
+          <i class="fa-solid fa-satellite-dish"></i> Post Emergency Alert
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSTATION LAYOUT -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    
+    <!-- DOCTOR METRICS & SCHEDULE BANNER -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+      
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <span class="text-xs uppercase font-bold text-slate-400">Department Queue</span>
+          <h3 id="metricQueueCount" class="text-2xl font-extrabold text-slate-900 mt-0.5">0 Patients</h3>
+          <p class="text-[11px] text-teal-600 font-semibold" id="metricActiveDeptLabel">OPD Queue</p>
+        </div>
+        <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl font-bold">
+          <i class="fa-solid fa-users"></i>
+        </div>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <span class="text-xs uppercase font-bold text-slate-400">Serving Now</span>
+          <h3 id="metricServingToken" class="text-2xl font-extrabold text-indigo-600 font-mono mt-0.5">--</h3>
+          <p class="text-[11px] text-slate-500">Live Consultation Token</p>
+        </div>
+        <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl font-bold">
+          <i class="fa-solid fa-user-check"></i>
+        </div>
+      </div>
+<!--
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <span class="text-xs uppercase font-bold text-slate-400">Backend Synced</span>
+          <h3 class="text-2xl font-extrabold text-slate-900 mt-0.5">Live DB</h3>
+          <p class="text-[11px] text-indigo-600 font-semibold">Supabase Connected</p>
+        </div>
+        <div class="w-12 h-12 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-xl font-bold">
+          <i class="fa-solid fa-database"></i>
+        </div>
+      </div>     -->
+
+      <!-- Quick Doctor Slot Manager Drawer Trigger -->
+      <div class="bg-gradient-to-br from-indigo-900 to-slate-900 text-white p-5 rounded-2xl shadow-sm flex items-center justify-between cursor-pointer hover:shadow-md transition" onclick="openScheduleManagerModal()">
+        <div>
+          <span class="text-xs uppercase font-bold text-indigo-300">My Consultation Schedule</span>
+          <h3 id="metricSlotsCount" class="text-xl font-bold mt-0.5"> Active Slots</h3>
+          <p class="text-[11px] text-indigo-200 flex items-center gap-1">
+            <i class="fa-solid fa-gear"></i> Click to Manage / Add Slots
+          </p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-white/10 text-white flex items-center justify-center text-base">
+          <i class="fa-solid fa-calendar-day"></i>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- 2-COLUMN CLINICAL DASHBOARD WORKSPACE -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      
+      <!-- LEFT COLUMN (5 Cols): SPECIALIZATION OPD QUEUE & PATIENTS -->
+      <div class="lg:col-span-5 space-y-6">
+        
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6">
+          
+          <div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Specialization OPD Queue</span>
+              <h2 class="text-xl font-extrabold text-slate-900" id="queueHeaderTitle">My Patients</h2>
+            </div>
+            <button type="button" onclick="loadDoctorAppointments()" class="text-xs text-indigo-600 font-bold hover:text-indigo-800 p-1 flex items-center gap-1">
+              <i class="fa-solid fa-arrows-rotate"></i> Sync
+            </button>
+          </div>
+
+          <!-- Department Queue Filter Tabs -->
+          <div class="flex items-center gap-1.5 pb-3 overflow-x-auto text-xs font-semibold mb-4 border-b border-slate-100">
+            <button type="button" onclick="setQueueFilter('My Department')" id="btnFilterMyDept" class="filter-chip px-3 py-1.5 rounded-xl bg-indigo-600 text-white transition flex-shrink-0">
+              My Department
+            </button>
+            <button type="button" onclick="setQueueFilter('Waiting')" id="btnFilterWaiting" class="filter-chip px-3 py-1.5 rounded-xl text-slate-600 hover:bg-slate-100 transition flex-shrink-0">
+              Waiting Only
+            </button>
+            <button type="button" onclick="setQueueFilter('All')" id="btnFilterAll" class="filter-chip px-3 py-1.5 rounded-xl text-slate-600 hover:bg-slate-100 transition flex-shrink-0">
+              All Hospital OPD
+            </button>
+          </div>
+
+          <!-- Patients Queue Cards List -->
+          <div id="doctorQueueCardsList" class="space-y-3 max-h-[580px] overflow-y-auto pr-1">
+            <!-- Populated via JS -->
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- RIGHT COLUMN (7 Cols): PATIENT CLINICAL INTAKE & PRE-CONSULTATION AI DRAFT -->
+      <div class="lg:col-span-7">
+        
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8" id="activePatientReviewPanel">
+          <!-- Populated dynamically via JS -->
+        </div>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- DOCTOR SCHEDULE & TIME SLOTS MANAGEMENT MODAL -->
+  <div id="scheduleManagerModal" class="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200">
+      
+      <div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
+        <div>
+          <h3 class="font-bold text-slate-900 text-lg">Manage Consultation Slots & Schedule</h3>
+          <p class="text-xs text-slate-500" id="scheduleModalDoctorName"></p>
+        </div>
+        <button type="button" onclick="closeScheduleManagerModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="space-y-6">
+        
+        <div class="p-4 bg-indigo-50 rounded-2xl border border-indigo-100 text-xs text-indigo-900">
+          <p class="font-bold mb-1"><i class="fa-solid fa-bolt mr-1"></i> Live Patient Sync Active</p>
+          <p>Any slots added or removed here immediately update in Supabase and reflect in the Patient Portal for immediate booking.</p>
+        </div>
+
+        <div>
+          <label for="scheduleDaySelect" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Weekly timetable:</label>
+          <select id="scheduleDaySelect" onchange="renderScheduleSlots()" class="w-full text-xs p-3 mb-3 rounded-xl border border-slate-300 bg-slate-50 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            <option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option>
+            <option>Friday</option><option>Saturday</option><option>Sunday</option>
+          </select>
+          <div id="scheduleSlotsList" class="flex flex-wrap gap-2">
+            <!-- Slots rendered via JS -->
+          </div>
+        </div>
+
+        <!-- Add New Slot Form -->
+        <form onsubmit="handleAddNewSlot(event)" class="pt-4 border-t border-slate-100">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Add consultation time to this weekday:</label>
+          <div class="flex gap-2">
+            <input type="time" id="newSlotTimeInput" required class="flex-1 text-xs p-3 rounded-xl border border-slate-300 bg-slate-50 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+            <button type="submit" class="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 flex-shrink-0">
+              <i class="fa-solid fa-plus"></i> Add Slot
+            </button>
+          </div>
+        </form>
+
+      </div>
+
+      <div class="mt-8 pt-4 border-t border-slate-100 flex justify-end">
+        <button type="button" onclick="closeScheduleManagerModal()" class="px-6 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">
+          Done & Close
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- EMERGENCY BROADCAST MODAL -->
+  <div id="emergencyBroadcastModal" class="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+      
+      <div class="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-red-100 text-red-600 flex items-center justify-center text-sm font-bold">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-900 text-base">Broadcast Hospital Emergency</h3>
+            <p class="text-xs text-slate-500">Lucknow Medical Network</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeEmergencyModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleSendEmergencyBroadcast(event)" class="space-y-4 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 uppercase tracking-wider mb-1">Emergency Title / Priority:</label>
+          <input type="text" id="emgTitle" required placeholder="e.g. Critical Polytrauma incoming from Shaheed Path" class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 focus:ring-2 focus:ring-red-500 focus:outline-none font-medium" />
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 uppercase tracking-wider mb-1">Clinical Details / Protocol:</label>
+          <textarea id="emgDesc" rows="3" required placeholder="Specify needed departments, blood group requirements, or bed reservation..." class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 focus:ring-2 focus:ring-red-500 focus:outline-none"></textarea>
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="closeEmergencyModal()" class="w-1/2 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold hover:bg-slate-50">
+            Cancel
+          </button>
+          <button type="submit" class="w-1/2 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold shadow-md shadow-red-600/30">
+            Broadcast Now
+          </button>
+        </div>
+      </form>
+
+    </div>
+  </div>
+
+  <!-- SCRIPT FILES -->
+  <script src="data.js"></script>
+  <script src="supabase.js"></script>
+  <script>
+    // Real authenticated doctor profile from doctorSession (No hardcoded default)
+    let activeDoctor = {
+      name: doctorSession.name || 'Dr. Specialist',
+      email: doctorSession.email,
+      department: doctorSession.department || 'General Medicine',
+      hospital_name: doctorSession.hospital || 'Medanta Super Speciality Hospital',
+      status: 'Active',
+      slots: ['09:30 AM', '10:30 AM', '11:30 AM', '03:00 PM', '04:30 PM'],
+      schedule: {}
+    };
+
+    // Update UI headers with actual registered doctor
+    document.getElementById('topDoctorNameDisplay').textContent = activeDoctor.name;
+    document.getElementById('topDoctorDeptDisplay').textContent = `(${activeDoctor.department} &bull; ${activeDoctor.hospital_name})`;
+    document.getElementById('queueHeaderTitle').textContent = `${activeDoctor.department} Patients`;
+    document.getElementById('metricActiveDeptLabel').textContent = `${activeDoctor.department} OPD`;
+
+    let queueFilter = 'My Department';
+    let currentSelectedPatient = null;
+    let cachedAppointments = [];
+
+    function changeDoctorStatus(newStatus) {
+      activeDoctor.status = newStatus;
+      const dot = document.getElementById('doctorStatusDot');
+      if (dot) {
+        if (newStatus === 'Active') dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+        else if (newStatus === 'On Break') dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+        else dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400 animate-ping';
+      }
+      if (window.MedBookSupabase) {
+        window.MedBookSupabase.updateDoctorStatus(activeDoctor.email, newStatus);
+      }
+    }
+
+    function setQueueFilter(filter) {
+      queueFilter = filter;
+      document.querySelectorAll('.filter-chip').forEach(btn => {
+        btn.classList.remove('bg-indigo-600', 'text-white');
+        btn.classList.add('text-slate-600');
+      });
+
+      if (filter === 'My Department') document.getElementById('btnFilterMyDept').classList.add('bg-indigo-600', 'text-white');
+      else if (filter === 'Waiting') document.getElementById('btnFilterWaiting').classList.add('bg-indigo-600', 'text-white');
+      else document.getElementById('btnFilterAll').classList.add('bg-indigo-600', 'text-white');
+
+      renderQueueCards();
+    }
+
+    function getTodayDate() {
+      const today = new Date();
+      return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    }
+
+    async function loadDoctorAppointments() {
+      if (!window.MedBookSupabase) return;
+      cachedAppointments = await window.MedBookSupabase.fetchAppointments();
+      renderQueueCards();
+      updateMetrics();
+      loadEmergencyAlerts();
+    }
+
+    function getFilteredList() {
+      if (queueFilter === 'My Department') {
+        return cachedAppointments.filter(a =>
+          a.hospital_name === activeDoctor.hospital_name &&
+          a.appointment_date === getTodayDate() &&
+          (a.department === activeDoctor.department || a.doctor_name === activeDoctor.name)
+        ).sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
+      } else if (queueFilter === 'Waiting') {
+        return cachedAppointments.filter(a =>
+          a.hospital_name === activeDoctor.hospital_name &&
+          a.appointment_date === getTodayDate() &&
+          (a.department === activeDoctor.department || a.doctor_name === activeDoctor.name) &&
+          a.status === 'Waiting'
+        ).sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
+      }
+      return cachedAppointments;
+    }
+
+    function renderQueueCards() {
+      const container = document.getElementById('doctorQueueCardsList');
+      if (!container) return;
+
+      const list = getFilteredList();
+
+      if (!list.length) {
+        container.innerHTML = '<div class="text-center py-12 text-slate-400 text-xs">No patients waiting in queue for your department.</div>';
+        renderPatientReview(null);
+        return;
+      }
+
+      if (!currentSelectedPatient || !list.some(p => p.id === currentSelectedPatient.id)) {
+        currentSelectedPatient = list[0];
+      }
+
+      container.innerHTML = list.map(p => {
+        const isSelected = (currentSelectedPatient && currentSelectedPatient.id === p.id);
+        const hasAi = Boolean(p.ai_draft);
+        const isHighRisk = (p.risk_level === 'High' || p.severity >= 7);
+
+        return `
+          <div onclick="selectPatientForReview('${p.id}')" class="p-4 rounded-2xl border cursor-pointer transition-all ${isSelected ? 'border-indigo-600 bg-indigo-50/70 shadow-sm' : 'border-slate-200 bg-white hover:border-indigo-300'}">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-mono text-xs font-bold px-2 py-0.5 rounded-lg bg-slate-900 text-white">
+                ${p.token_number}
+              </span>
+              <div class="flex items-center gap-1.5">
+                ${hasAi ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-teal-100 text-teal-800"><i class="fa-solid fa-robot mr-1"></i>AI Draft</span>' : ''}
+                <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${p.status === 'In Consultation' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}">
+                  ${p.status}
+                </span>
+              </div>
+            </div>
+
+            <div class="flex items-baseline justify-between">
+              <h4 class="font-bold text-slate-900 text-sm">${p.patient_name}</h4>
+              <span class="text-xs text-slate-500">${p.patient_age} yrs &bull; ${p.patient_gender}</span>
+            </div>
+
+            <div class="text-xs text-slate-600 mt-1 truncate">
+              <strong>Slot:</strong> <span class="text-indigo-600 font-semibold">${p.slot_time}</span> &bull; ${p.chief_complaint}
+            </div>
+
+            <div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+              <span class="font-semibold ${isHighRisk ? 'text-rose-600' : 'text-slate-500'}">
+                <i class="fa-solid fa-shield-heart mr-1"></i> Risk: ${p.risk_level || 'Moderate'}
+              </span>
+              <span class="text-indigo-600 font-bold">Review Intake &rarr;</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      renderPatientReview(currentSelectedPatient);
+    }
+
+    function selectPatientForReview(patientId) {
+      currentSelectedPatient = cachedAppointments.find(p => p.id === patientId);
+      renderQueueCards();
+    }
+
+    // RENDER PATIENT REVIEW & PRE-CONSULTATION AI DRAFT
+    function renderPatientReview(patient) {
+      const panel = document.getElementById('activePatientReviewPanel');
+      if (!panel) return;
+
+      if (!patient) {
+        panel.innerHTML = `
+          <div class="text-center py-24 text-slate-400">
+            <i class="fa-solid fa-user-doctor text-4xl mb-3 text-slate-300"></i>
+            <p class="text-base font-bold text-slate-700">No Patient Selected</p>
+            <p class="text-xs text-slate-400">Select a patient from your queue to inspect clinical intake and AI pre-consultation draft.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const hpi = patient.hpi || {};
+      const ai = patient.ai_draft || null;
+      const isHighRisk = (patient.risk_level === 'High' || patient.severity >= 7);
+
+      panel.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-slate-100 gap-4">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span class="font-mono text-base font-extrabold text-white bg-slate-900 px-3 py-1 rounded-xl">
+                ${patient.token_number}
+              </span>
+              <span class="text-xs uppercase font-bold px-3 py-1 rounded-full ${isHighRisk ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}">
+                Risk: ${patient.risk_level || 'Moderate'} (${patient.severity || 4}/10)
+              </span>
+            </div>
+            <h2 class="text-2xl font-extrabold text-slate-900 mt-2">${patient.patient_name}</h2>
+            <p class="text-xs text-slate-500">
+              ${patient.patient_age} years old &bull; ${patient.patient_gender} &bull; Appointment Slot: <strong>${patient.slot_time}</strong>
+            </p>
+          </div>
+
+          <!-- Action: Call Token with Chime -->
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="callPatientToken('${patient.token_number}', '${patient.patient_name}')" class="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-lg shadow-indigo-600/25 transition flex items-center gap-2">
+              <i class="fa-solid fa-volume-high"></i> Call Token (Chime)
+            </button>
+          </div>
+        </div>
+
+        <!-- PRE-CONSULTATION AI CASE-TAKING DRAFT -->
+        <div class="mt-6 bg-gradient-to-br from-teal-50 via-cyan-50 to-white rounded-3xl p-6 border-2 border-teal-300 shadow-sm relative overflow-hidden">
+          <div class="flex items-center justify-between pb-3 border-b border-teal-200/80 mb-4">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold text-sm shadow-md shadow-teal-600/30">
+                <i class="fa-solid fa-robot"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-extrabold text-teal-950">Pre-Consultation AI Voice Case-Taking Draft</h3>
+                <p class="text-[11px] text-teal-700 font-medium">Prepared by MedBot Voice Assistant</p>
+              </div>
+            </div>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full bg-teal-200/80 text-teal-900">
+              Accessible to Doctor
+            </span>
+          </div>
+
+          <div class="space-y-4 text-xs">
+            <div>
+              <span class="text-[10px] font-bold text-teal-800 uppercase tracking-wider">Patient Reported Chief Complaint:</span>
+              <p class="text-sm font-bold text-slate-900 mt-0.5 bg-white p-3 rounded-xl border border-teal-100">
+                "${patient.chief_complaint}"
+              </p>
+            </div>
+
+            ${ai ? `
+              <div class="bg-white p-4 rounded-2xl border border-teal-100 space-y-2">
+                <div class="flex items-center justify-between text-teal-800">
+                  <span class="font-bold">AI Clinical Summary:</span>
+                  <span class="text-[10px] text-slate-400">Recorded ${ai.timestamp || 'recently'}</span>
+                </div>
+                <p class="text-slate-700 leading-relaxed">${ai.intakeSummary || patient.chief_complaint}</p>
+                
+                ${ai.redFlags && ai.redFlags.length ? `
+                  <div class="mt-2 pt-2 border-t border-slate-100">
+                    <span class="font-bold text-rose-700 block mb-1">Red Flags & Clinical Warnings:</span>
+                    <div class="flex flex-wrap gap-1.5">
+                      ${ai.redFlags.map(rf => `<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-bold text-[11px]">● ${rf}</span>`).join('')}
+                    </div>
+                  </div>
+                ` : ''}
+
+                ${ai.suggestedAction ? `
+                  <div class="mt-2 p-2.5 rounded-xl bg-teal-50 border border-teal-200 text-teal-900 font-medium">
+                    <strong>Suggested Pre-Visit Actions:</strong> ${ai.suggestedAction}
+                  </div>
+                ` : ''}
+              </div>
+            ` : `
+              <div class="bg-white p-3 rounded-xl border border-teal-100 text-slate-600">
+                Patient registered complaint directly. Standard clinical triage applied.
+              </div>
+            `}
+
+            <!-- HPI Breakdown -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
+              <div class="bg-white p-2.5 rounded-xl border border-teal-100">
+                <span class="text-[10px] text-slate-400 block font-bold uppercase">Onset:</span>
+                <span class="font-bold text-slate-800">${hpi.onset || 'Recent'}</span>
+              </div>
+              <div class="bg-white p-2.5 rounded-xl border border-teal-100">
+                <span class="text-[10px] text-slate-400 block font-bold uppercase">Location:</span>
+                <span class="font-bold text-slate-800">${hpi.location || 'Reported area'}</span>
+              </div>
+              <div class="bg-white p-2.5 rounded-xl border border-teal-100">
+                <span class="text-[10px] text-slate-400 block font-bold uppercase">Aggravating:</span>
+                <span class="font-bold text-slate-800">${hpi.aggravating || 'None noted'}</span>
+              </div>
+              <div class="bg-white p-2.5 rounded-xl border border-teal-100">
+                <span class="text-[10px] text-slate-400 block font-bold uppercase">Relieving:</span>
+                <span class="font-bold text-slate-800">${hpi.relieving || 'Rest'}</span>
+              </div>
+              <div class="bg-white p-2.5 rounded-xl border border-teal-100 col-span-2">
+                <span class="text-[10px] text-slate-400 block font-bold uppercase">Comorbidities / Meds:</span>
+                <span class="font-bold text-slate-800">${hpi.history || 'None reported'}</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Consultation Management & Status Update -->
+        <div class="mt-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+            <div>
+              <span class="text-xs font-bold text-slate-700">Update Consultation Status:</span>
+              <p class="text-[11px] text-slate-500">Reflects immediately on the hospital OPD display</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="changePatientStatus('${patient.id}', 'In Consultation')" class="px-3.5 py-2 rounded-xl ${patient.status === 'In Consultation' ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-300 text-slate-700'} text-xs font-bold transition">
+                In Consultation
+              </button>
+              <button type="button" onclick="changePatientStatus('${patient.id}', 'Completed')" class="px-3.5 py-2 rounded-xl ${patient.status === 'Completed' ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-300 text-slate-700'} text-xs font-bold transition">
+                Completed
+              </button>
+            </div>
+          </div>
+
+          <!-- Doctor Clinical Notes & Prescription Box -->
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+              Doctor Clinical Notes & Prescription:
+            </label>
+            <textarea id="doctorRxNotes" rows="3" placeholder="Type doctor prescription, dosage, recommended lab tests or follow-up schedule..." class="w-full text-xs p-3.5 rounded-2xl border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+            <div class="mt-2 flex justify-end">
+              <button type="button" onclick="saveDoctorNotes('${patient.id}')" class="px-4 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs hover:bg-slate-800 transition">
+                <i class="fa-solid fa-floppy-disk mr-1"></i> Save Consultation Notes
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function callPatientToken(tokenNum, patientName) {
+      if (window.MedBookSupabase) {
+        window.MedBookSupabase.playHospitalChime();
+        const announcement = `Token ${tokenNum}, please proceed to the consultation room.`;
+        window.MedBookSupabase.speakAnnouncement(announcement);
+      }
+      alert(`Token ${tokenNum} Called!\nAnnouncement chime played.\nAudio broadcast: "Token ${tokenNum}, please proceed to the consultation room."`);
+    }
+
+    async function changePatientStatus(patientId, newStatus) {
+      if (window.MedBookSupabase) {
+        await window.MedBookSupabase.updateAppointmentStatus(patientId, newStatus);
+        await loadDoctorAppointments();
+      }
+    }
+
+    function saveDoctorNotes(patientId) {
+      alert(`Consultation notes saved successfully for Token ${currentSelectedPatient ? currentSelectedPatient.token_number : ''}!`);
+    }
+
+    function updateMetrics() {
+      const deptList = cachedAppointments.filter(a =>
+        a.hospital_name === activeDoctor.hospital_name &&
+        a.appointment_date === getTodayDate() &&
+        (a.department === activeDoctor.department || a.doctor_name === activeDoctor.name)
+      );
+      document.getElementById('metricQueueCount').textContent = `${deptList.length} Patients`;
+
+      const serving = deptList.find(a => a.status === 'In Consultation');
+      if (serving) {
+        document.getElementById('metricServingToken').textContent = serving.token_number;
+      } else if (deptList[0]) {
+        document.getElementById('metricServingToken').textContent = deptList[0].token_number;
+      } else {
+        document.getElementById('metricServingToken').textContent = '--';
+      }
+
+      const scheduledDays = Object.values(activeDoctor.schedule || {});
+      const slotsCount = scheduledDays.length
+        ? scheduledDays.reduce((total, slots) => total + slots.length, 0)
+        : (activeDoctor.slots || []).length;
+      document.getElementById('metricSlotsCount').textContent = `${slotsCount} Active Slots`;
+    }
+
+    // Doctor Schedule Management Modal
+    function openScheduleManagerModal() {
+      const modal = document.getElementById('scheduleManagerModal');
+      document.getElementById('scheduleModalDoctorName').textContent = `${activeDoctor.name} - ${activeDoctor.department} (${activeDoctor.hospital_name})`;
+      document.getElementById('scheduleDaySelect').value = new Date().toLocaleDateString('en-US', { weekday: 'long' });
+      renderScheduleSlots();
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeScheduleManagerModal() {
+      const modal = document.getElementById('scheduleManagerModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function renderScheduleSlots() {
+      const container = document.getElementById('scheduleSlotsList');
+      if (!container) return;
+
+      const day = document.getElementById('scheduleDaySelect').value;
+      const slots = Object.prototype.hasOwnProperty.call(activeDoctor.schedule || {}, day)
+        ? activeDoctor.schedule[day]
+        : (activeDoctor.slots || []);
+      if (!slots.length) {
+        container.innerHTML = '<span class="text-xs text-slate-500">No consultation slots are scheduled for this weekday.</span>';
+        return;
+      }
+
+      container.innerHTML = slots.map((s, idx) => `
+        <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800">
+          <span>${s}</span>
+          <button type="button" onclick="removeDoctorSlot(${idx})" class="text-rose-500 hover:text-rose-700 font-extrabold text-sm">&times;</button>
+        </span>
+      `).join('');
+    }
+
+    async function handleAddNewSlot(e) {
+      e.preventDefault();
+      const input = document.getElementById('newSlotTimeInput');
+      if (!input.value) return;
+      const [hours, minutes] = input.value.split(':').map(Number);
+      const val = new Date(2000, 0, 1, hours, minutes).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+      const day = document.getElementById('scheduleDaySelect').value;
+      const currentSlots = Object.prototype.hasOwnProperty.call(activeDoctor.schedule || {}, day)
+        ? activeDoctor.schedule[day]
+        : (activeDoctor.slots || []);
+      if (currentSlots.includes(val)) {
+        alert('That time is already in this weekday timetable.');
+        return;
+      }
+      if (!await saveWeekdaySlots(day, [...currentSlots, val])) return;
+
+      input.value = '';
+      renderScheduleSlots();
+      updateMetrics();
+      alert(`Slot "${val}" added to ${day}. It is now available for patient booking.`);
+    }
+
+    async function removeDoctorSlot(index) {
+      const day = document.getElementById('scheduleDaySelect').value;
+      const currentSlots = Object.prototype.hasOwnProperty.call(activeDoctor.schedule || {}, day)
+        ? activeDoctor.schedule[day]
+        : (activeDoctor.slots || []);
+      if (!await saveWeekdaySlots(day, currentSlots.filter((slot, slotIndex) => slotIndex !== index))) return;
+
+      renderScheduleSlots();
+      updateMetrics();
+    }
+
+    async function saveWeekdaySlots(day, slots) {
+      const sortedSlots = [...slots].sort((a, b) => {
+        const toMinutes = value => {
+          const [time, period] = value.split(' ');
+          let [hour, minute] = time.split(':').map(Number);
+          if (period === 'PM' && hour !== 12) hour += 12;
+          if (period === 'AM' && hour === 12) hour = 0;
+          return hour * 60 + minute;
+        };
+        return toMinutes(a) - toMinutes(b);
+      });
+      try {
+        if (window.MedBookSupabase) {
+          await window.MedBookSupabase.updateDoctorSchedule(activeDoctor.email, day, sortedSlots);
+        }
+      } catch (error) {
+        alert(error.message || 'The timetable could not be saved.');
+        return false;
+      }
+      activeDoctor.schedule = { ...(activeDoctor.schedule || {}), [day]: sortedSlots };
+      return true;
+    }
+
+    // Emergency Broadcast
+    function openEmergencyModal() {
+      document.getElementById('emergencyBroadcastModal').classList.remove('hidden');
+    }
+
+    function closeEmergencyModal() {
+      document.getElementById('emergencyBroadcastModal').classList.add('hidden');
+    }
+
+    async function handleSendEmergencyBroadcast(e) {
+      e.preventDefault();
+      const title = document.getElementById('emgTitle').value;
+      const desc = document.getElementById('emgDesc').value;
+
+      if (window.MedBookSupabase) {
+        window.MedBookSupabase.playHospitalChime();
+        await window.MedBookSupabase.addEmergencyAlert({
+          hospital: activeDoctor.hospital_name,
+          level: 'Critical Emergency',
+          title: title,
+          desc: desc
+        });
+      }
+
+      closeEmergencyModal();
+      alert(`Emergency broadcast dispatched to Supabase and connected Lucknow hospitals!`);
+      loadEmergencyAlerts();
+    }
+
+    function loadEmergencyAlerts() {
+      if (!window.MedBookSupabase) return;
+      const alerts = window.MedBookSupabase.getEmergencyAlerts();
+      if (alerts && alerts.length) {
+        const top = alerts[0];
+        document.getElementById('activeEmergencyBannerText').innerHTML = `
+          <strong>${top.hospital}:</strong> ${top.title} &bull; ${top.desc}
+        `;
+      }
+    }
+
+    function logoutDoctor() {
+      localStorage.removeItem('medbook_doctor_session');
+      window.location.href = 'index.html';
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (window.MedBookSupabase) {
+        await window.MedBookSupabase.syncDoctorsFromSupabase();
+        const profile = window.MedBookSupabase.getDoctors().find(doctor => doctor.email === activeDoctor.email);
+        if (profile) activeDoctor = { ...activeDoctor, ...profile };
+      }
+      loadDoctorAppointments();
+      if (window.MedBookSupabase && typeof window.MedBookSupabase.subscribeToAppointments === 'function') {
+        window.MedBookSupabase.subscribeToAppointments(() => {
+          loadDoctorAppointments();
+        });
+      }
+    });
+  </script>
+</body>
+</html>

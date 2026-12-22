@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Medbook | Patient Registration & Sign In</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>body { font-family: 'Plus Jakarta Sans', sans-serif; }</style>
+</head>
+<body class="bg-slate-50 min-h-screen flex flex-col justify-between text-slate-800">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 h-20 flex items-center justify-between">
+      <a href="index.html" class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold text-lg">
+          <i class="fa-solid fa-square-plus"></i>
+        </div>
+        <div>
+          <span class="text-xl font-extrabold text-slate-900">Medbook</span>
+          <span class="block text-[10px] uppercase font-bold text-teal-700 tracking-wider">Patient Portal</span>
+        </div>
+      </a>
+      <div class="flex items-center gap-4 text-xs font-semibold">
+        <a href="index.html" class="text-slate-600 hover:text-teal-600">Home</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Auth Box -->
+  <main class="max-w-4xl mx-auto px-4 py-12 w-full">
+    <div class="grid grid-cols-1 md:grid-cols-12 bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden">
+      
+      <!-- Left form -->
+      <div class="md:col-span-7 p-8 sm:p-10">
+        <span class="text-xs font-bold uppercase tracking-wider text-teal-600" id="formHeaderBadge">Create Patient Account</span>
+        <h2 class="text-2xl font-extrabold text-slate-900 mt-1 mb-6" id="formHeaderTitle">Register as Patient</h2>
+
+        <!-- Toggle -->
+        <div class="flex p-1 bg-slate-100 rounded-xl mb-6 text-xs font-bold">
+          <button type="button" id="tabRegisterBtn" onclick="toggleAuthTab('register')" class="flex-1 py-2 rounded-lg bg-white shadow-xs text-slate-900">Create Account</button>
+          <button type="button" id="tabLoginBtn" onclick="toggleAuthTab('login')" class="flex-1 py-2 rounded-lg text-slate-500 hover:text-slate-900">Sign In</button>
+        </div>
+
+        <p id="authMessage" class="text-xs text-rose-600 font-bold mb-4" aria-live="polite"></p>
+
+        <!-- Register Form (Default) -->
+        <form id="patientRegisterForm" onsubmit="handlePatientRegister(event)" class="space-y-3.5 text-xs">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-bold text-slate-700 uppercase tracking-wider mb-1">Full Name:</label>
+              <input type="text" name="name" required placeholder="e.g. Rahul Sharma" class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 uppercase tracking-wider mb-1">Age:</label>
+              <input type="number" name="age" min="1" max="120" required placeholder="e.g. 32" class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+            </div>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 uppercase tracking-wider mb-1">Email Address:</label>
+            <input type="email" name="email" required placeholder="e.g. rahul.sharma@example.com" class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 uppercase tracking-wider mb-1">Phone Number</label>
+            <input type="tel" name="phone" required placeholder="e.g. +91 98390 12345" class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 uppercase tracking-wider mb-1">Create Password:</label>
+            <input type="password" name="password" required minlength="6" placeholder="At least 6 characters" class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+          </div>
+          <button type="submit" id="btnRegisterSubmit" class="w-full py-3.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+            <span>Create Account & Continue</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </form>
+
+        <!-- Login Form -->
+        <form id="patientLoginForm" onsubmit="handlePatientLogin(event)" class="space-y-4 text-xs hidden">
+          <div>
+            <label class="block font-bold text-slate-700 uppercase tracking-wider mb-1">Email Address:</label>
+            <input type="email" name="email" required placeholder="Enter your email" class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 uppercase tracking-wider mb-1">Password:</label>
+            <input type="password" name="password" required placeholder="Enter your password" class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+          </div>
+          <button type="submit" id="btnLoginSubmit" class="w-full py-3.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+            <span>Sign In to Patient Portal</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </form>
+
+      </div>
+
+      <!-- Right Promo Box -->
+      <div class="md:col-span-5 bg-gradient-to-br from-teal-700 to-cyan-800 text-white p-8 flex flex-col justify-between">
+        <div>
+          <span class="px-2.5 py-1 rounded-full bg-white/20 text-xs font-bold uppercase tracking-wider">
+            Patient Verification
+          </span>
+          <h3 class="text-xl font-bold mt-4 mb-3">Create Your Account to Access Patient Care</h3>
+          <p class="text-xs text-teal-100 leading-relaxed mb-6">
+            Register your patient profile to request OPD consultations with updated doctor time slots, track live privacy-protected queues, chat with MedBot voice assistant, and receive digital tokens.
+          </p>
+          <div class="space-y-3 text-xs">
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-circle-check text-teal-300"></i>
+              <span>Direct doctor slot reservation</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-circle-check text-teal-300"></i>
+              <span>Pre-consultation AI voice intake draft</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-circle-check text-teal-300"></i>
+              <span>Privacy-first OPD queue tracking</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-circle-check text-teal-300"></i>
+              <span>Direct hospital emergency helplines</span>
+            </div>
+          </div>
+        </div>
+        <p class="text-[11px] text-teal-200 mt-6">KGMU &bull; SGPGI &bull; Medanta &bull; Apollomedics</p>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-6 text-center text-xs text-slate-400">
+    &copy; 2026 Medbook Health System. Unified OPD Network for Lucknow.
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="supabase.js"></script>
+  <script>
+    function toggleAuthTab(tab) {
+      const loginForm = document.getElementById('patientLoginForm');
+      const regForm = document.getElementById('patientRegisterForm');
+      const tabLoginBtn = document.getElementById('tabLoginBtn');
+      const tabRegBtn = document.getElementById('tabRegisterBtn');
+      const badge = document.getElementById('formHeaderBadge');
+      const title = document.getElementById('formHeaderTitle');
+      const authMessage = document.getElementById('authMessage');
+      authMessage.textContent = '';
+
+      if (tab === 'login') {
+        loginForm.classList.remove('hidden');
+        regForm.classList.add('hidden');
+        tabLoginBtn.className = 'flex-1 py-2 rounded-lg bg-white shadow-xs text-slate-900';
+        tabRegBtn.className = 'flex-1 py-2 rounded-lg text-slate-500 hover:text-slate-900';
+        badge.textContent = 'Existing Patient Access';
+        title.textContent = 'Sign In as Patient';
+      } else {
+        loginForm.classList.add('hidden');
+        regForm.classList.remove('hidden');
+        tabRegBtn.className = 'flex-1 py-2 rounded-lg bg-white shadow-xs text-slate-900';
+        tabLoginBtn.className = 'flex-1 py-2 rounded-lg text-slate-500 hover:text-slate-900';
+        badge.textContent = 'Create Patient Account';
+        title.textContent = 'Register as Patient';
+      }
+    }
+
+    async function handlePatientRegister(e) {
+      e.preventDefault();
+      const form = e.target;
+      const btn = document.getElementById('btnRegisterSubmit');
+      const authMessage = document.getElementById('authMessage');
+      authMessage.textContent = '';
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Creating Account...';
+
+      const name = form.name.value.trim();
+      const age = form.age.value;
+      const email = form.email.value.trim().toLowerCase();
+      const phone = form.phone.value.trim();
+      const password = form.password.value;
+
+      try {
+        const result = await MedBookSupabase.registerPatient({
+          name, age, email, phone, password
+        });
+
+        if (result && result.success) {
+          window.location.replace('patient-dashboard.html');
+        } else {
+          authMessage.textContent = result?.error || 'Registration failed. Please try again.';
+          btn.disabled = false;
+          btn.innerHTML = 'Create Account & Continue <i class="fa-solid fa-arrow-right ml-1"></i>';
+        }
+      } catch (err) {
+        authMessage.textContent = 'An error occurred during account creation. Please try again.';
+        btn.disabled = false;
+        btn.innerHTML = 'Create Account & Continue <i class="fa-solid fa-arrow-right ml-1"></i>';
+      }
+    }
+
+    async function handlePatientLogin(e) {
+      e.preventDefault();
+      const form = e.target;
+      const btn = document.getElementById('btnLoginSubmit');
+      const authMessage = document.getElementById('authMessage');
+      authMessage.textContent = '';
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Signing In...';
+
+      const email = form.email.value.trim().toLowerCase();
+      const password = form.password.value;
+
+      try {
+        const result = await MedBookSupabase.loginPatient({ email, password });
+        if (result && result.success) {
+          window.location.replace('patient-dashboard.html');
+        } else {
+          authMessage.textContent = result?.error || 'Invalid credentials. Create an account first if you are new.';
+          btn.disabled = false;
+          btn.innerHTML = 'Sign In to Patient Portal <i class="fa-solid fa-arrow-right ml-1"></i>';
+        }
+      } catch (err) {
+        authMessage.textContent = 'Sign in failed. Check your password or create a new account.';
+        btn.disabled = false;
+        btn.innerHTML = 'Sign In to Patient Portal <i class="fa-solid fa-arrow-right ml-1"></i>';
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('mode') === 'login') {
+        toggleAuthTab('login');
+      } else {
+        toggleAuthTab('register'); // Default to Create Account as requested!
+      }
+    });
+  </script>
+</body>
+</html>

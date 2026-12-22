@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Medbook | Lucknow Unified Hospital Network & Smart OPD System</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase JS CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Font Awesome CDN -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            display: ['"Space Grotesk"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#2563eb',
+              600: '#1d4ed8',
+              700: '#1e40af',
+              900: '#1e3a8a',
+            },
+            medical: {
+              teal: '#0d9488',
+              emerald: '#059669',
+              rose: '#e11d48',
+              slate: '#0f172a'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .glass-nav {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .hero-glow {
+      background: radial-gradient(circle at 50% 20%, rgba(37, 99, 235, 0.12) 0%, rgba(13, 148, 136, 0.08) 35%, transparent 70%);
+    }
+    .pulse-ring {
+      box-shadow: 0 0 0 0 rgba(95, 240, 47, 0.7);
+      animation: pulseAlert 2s infinite;
+    }
+    @keyframes pulseAlert {
+      0% { box-shadow: 0 0 0 0 rgba(117, 233, 22, 0.6); }
+      70% { box-shadow: 0 0 0 12px rgba(225, 29, 72, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-brand-500 selection:text-white">
+
+  <!-- TOP EMERGENCY NOTIFICATION TICKER -->
+  <div class="bg-gradient-to-r from-red-600 via-rose-600 to-red-700 text-white text-xs py-2 px-4 shadow-sm">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-4 overflow-hidden">
+      <div class="flex items-center gap-2 flex-shrink-0 font-bold uppercase tracking-wider">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <span>Lucknow Emergency Desk:</span>
+      </div>
+      <div class="truncate text-slate-100 flex-1 flex items-center gap-6 text-[13px]">
+        <span><i class="fa-solid fa-phone mr-1"></i> UP State Ambulance: <strong>108 / 102</strong></span>
+        <span class="hidden md:inline">|</span>
+        <span class="hidden md:inline"><i class="fa-solid fa-hospital mr-1"></i> KGMU Trauma Center: <strong>0522-2258880</strong></span>
+        <span class="hidden lg:inline">|</span>
+       <span class="hidden lg:inline"><i class="fa-solid fa-heart-pulse mr-1"></i> Medanta Critical Helpline: <strong>0522-4505050</strong></span>
+      </div>
+      <a href="#emergency" class="flex-shrink-0 bg-white/20 hover:bg-white text-white hover:text-red-700 px-3 py-0.5 rounded-full font-semibold transition text-xs">
+        View All Hotlines
+      </a>
+    </div>
+  </div>
+
+  <!-- TOP NAVIGATION BAR (Doctor and Patient Portal REMOVED as requested) -->
+  <header class="sticky top-0 z-50 glass-nav border-b border-slate-200/80 transition-all duration-300">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-20">
+        
+        <!-- LOGO (Left) -->
+        <a href="index.html" class="flex items-center gap-3 group focus:outline-none">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-brand-600 to-teal-500 flex items-center justify-center text-white shadow-lg shadow-brand-500/25 group-hover:scale-105 transition-transform duration-200">
+            <i class="fa-solid fa-square-plus text-2xl"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-2xl font-extrabold tracking-tight text-slate-900 group-hover:text-brand-600 transition">Medbook</span>
+              <span class="px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase rounded-full bg-teal-100 text-teal-800 border border-teal-200">Lucknow</span>
+            </div>
+            <p class="text-[11px] font-medium text-slate-500 tracking-wide uppercase">Unified Hospital & OPD Network</p>
+          </div>
+        </a>
+
+        <!-- NAV LINKS (Right) Desktop: doctors, hospitals, contact us or about -->
+        <nav class="hidden md:flex items-center gap-8 text-sm font-semibold text-slate-600" aria-label="Main Navigation">
+          <a href="#doctors" class="hover:text-brand-600 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-user-doctor text-slate-400"></i> Doctors
+          </a>
+          <a href="#hospitals" class="hover:text-brand-600 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-hospital text-slate-400"></i> Hospitals
+          </a>
+          <a href="#specializations" class="hover:text-brand-600 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-stethoscope text-slate-400"></i> Specializations
+          </a>
+          <a href="#emergency" class="text-rose-600 hover:text-rose-700 transition flex items-center gap-1.5 font-bold">
+            <i class="fa-solid fa-truck-medical text-rose-500"></i> Emergency SOS
+          </a>
+          <a href="#about" class="hover:text-brand-600 transition">About Us / Contact</a>
+        </nav>
+
+        <!-- MOBILE MENU BUTTON -->
+        <div class="flex items-center gap-2 md:hidden">
+          <button id="mobileMenuBtn" type="button" aria-label="Toggle navigation menu" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 focus:outline-none">
+            <i class="fa-solid fa-bars text-xl"></i>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Mobile Slide-Down Drawer (Doctor and Patient Portal removed) -->
+    <div id="mobileMenuDrawer" class="hidden md:hidden border-t border-slate-200 bg-white/95 px-4 pt-3 pb-6 space-y-3">
+      <a href="#doctors" class="block py-2 text-base font-semibold text-slate-700 hover:text-brand-600">Doctors Directory</a>
+      <a href="#hospitals" class="block py-2 text-base font-semibold text-slate-700 hover:text-brand-600">Lucknow Hospitals</a>
+      <a href="#specializations" class="block py-2 text-base font-semibold text-slate-700 hover:text-brand-600">Specializations</a>
+      <a href="#emergency" class="block py-2 text-base font-bold text-rose-600">Emergency & Trauma SOS</a>
+      <a href="#about" class="block py-2 text-base font-semibold text-slate-700 hover:text-brand-600">About Us / Contact</a>
+    </div>
+  </header>
+
+  <!-- HERO SECTION WITH INTEGRATED METRICS -->
+  <section class="relative hero-glow pt-10 pb-16 overflow-hidden">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      
+      <!-- Headline & Tagline -->
+      <div class="text-center max-w-3xl mx-auto mb-12">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-50 border border-brand-200/80 text-brand-700 text-xs font-bold uppercase tracking-wider mb-4 shadow-sm">
+          <i class="fa-solid fa-shield-halved text-teal-600"></i>
+          Smart OPD Queues & Connected Hospital Network
+        </div>
+        <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 leading-[1.15] mb-6">
+          Care Brought Into Focus Across <span class="bg-gradient-to-r from-brand-600 to-teal-600 bg-clip-text text-transparent">Lucknow</span>
+        </h1>
+        <p class="text-lg sm:text-xl text-slate-600 font-normal leading-relaxed">
+          Unifying KGMU, SGPGI, Medanta, Apollomedics, and RMLIMS. Enjoy privacy-first OPD queue token tracking, interactive AI voice casetaking, and live doctor slot availability backed by Supabase.
+        </p>
+
+        <!-- Live Metrics Chips -->
+        <div class="mt-8 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-slate-600">
+          <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white border border-slate-200 shadow-sm">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> <strong>7</strong> Connected Lucknow Hospitals
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white border border-slate-200 shadow-sm">
+            <span class="w-2 h-2 rounded-full bg-brand-500"></span> <strong>14+</strong> Clinical Specializations
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white border border-slate-200 shadow-sm">
+            <span class="w-2 h-2 rounded-full bg-teal-500"></span> <strong>Voice AI</strong> Pre-Consultation Intake
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white border border-slate-200 shadow-sm">
+            <span class="w-2 h-2 rounded-full bg-rose-500"></span> <strong>Privacy-First</strong> OPD Tokens
+          </span>
+        </div>
+      </div>
+
+      <!-- MAIN CONTENT AREA: 2-COLUMN CARD GRID -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-10 max-w-6xl mx-auto mb-16">
+        
+        <!-- CARD 1: PATIENT PORTAL -->
+        <div class="group relative bg-white rounded-3xl p-8 lg:p-10 border border-slate-200/90 shadow-xl shadow-slate-200/50 hover:shadow-2xl hover:shadow-teal-500/10 hover:border-teal-400 transition-all duration-300 flex flex-col justify-between">
+          
+          <div class="absolute top-6 right-6">
+            <span class="px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-700 border border-teal-200 flex items-center gap-1.5">
+              <i class="fa-solid fa-sparkles text-teal-500"></i> Patient Registration
+            </span>
+          </div>
+
+          <div>
+            <!-- User Icon -->
+            <div class="w-16 h-16 rounded-2xl bg-teal-50 text-teal-600 border border-teal-100 flex items-center justify-center text-3xl shadow-sm mb-6 group-hover:scale-110 group-hover:bg-teal-600 group-hover:text-white transition-all duration-300">
+              <i class="fa-solid fa-user-injured"></i>
+            </div>
+
+            <!-- Title & Description -->
+            <h2 class="text-2xl lg:text-3xl font-extrabold text-slate-900 mb-3 tracking-tight">
+              Patient Portal
+            </h2>
+            <p class="text-slate-600 leading-relaxed text-sm lg:text-base mb-6">
+              Create your patient account to book appointments with updated doctor time slots, track live privacy-safe OPD queue tokens, record symptoms via AI voice assistant, and access 24x7 emergency contacts.
+            </p>
+
+            <!-- Feature Checklist (Exact requirements) -->
+            <div class="bg-slate-50/80 rounded-2xl p-5 border border-slate-100 mb-8 space-y-3.5 text-sm">
+              <div class="flex items-start gap-3">
+                <i class="fa-solid fa-circle-check text-emerald-500 mt-1 flex-shrink-0 text-base"></i>
+                <span class="text-slate-700 font-medium">
+                  <strong>Interactive voice and chat history:</strong> AI assistant conducts structured symptom casetaking and drafts a summary for your doctor.
+                </span>
+              </div>
+              <div class="flex items-start gap-3">
+                <i class="fa-solid fa-circle-check text-emerald-500 mt-1 flex-shrink-0 text-base"></i>
+                <span class="text-slate-700 font-medium">
+                  <strong>Scan hospital OPD QR codes:</strong> Instantly check into Lucknow hospital kiosks (KGMU, Medanta, etc.) and generate your digital token.
+                </span>
+              </div>
+              <div class="flex items-start gap-3">
+                <i class="fa-solid fa-circle-check text-emerald-500 mt-1 flex-shrink-0 text-base"></i>
+                <span class="text-slate-700 font-medium">
+                  <strong>Privacy-Preserving OPD Queue:</strong> View live token numbers only (no private patient details exposed) with estimated wait times.
+                </span>
+              </div>
+              <div class="flex items-start gap-3">
+                <i class="fa-solid fa-circle-check text-emerald-500 mt-1 flex-shrink-0 text-base"></i>
+                <span class="text-slate-700 font-medium">
+                  <strong>Dynamic Time Slots:</strong> Real-time synchronization when doctors update consultation availability.
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Actions: Primary button opens Create Account -->
+          <div class="space-y-3">
+            <a href="patient-login.html?mode=register" class="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-base shadow-lg shadow-teal-600/25 transition-all duration-200 group-hover:translate-x-0.5">
+              <span>Continue as patient</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </a>
+            <div class="flex items-center justify-between text-xs px-2 text-slate-500 font-medium">
+              <span>Opens Patient Account Registration</span>
+              <a href="patient-login.html?mode=login" class="text-teal-600 hover:underline">Already registered? Sign In</a>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- CARD 2: DOCTOR PORTAL -->
+        <div class="group relative bg-white rounded-3xl p-8 lg:p-10 border border-slate-200/90 shadow-xl shadow-slate-200/50 hover:shadow-2xl hover:shadow-brand-500/10 hover:border-brand-400 transition-all duration-300 flex flex-col justify-between">
+          
+          <div class="absolute top-6 right-6">
+            <span class="px-3 py-1 rounded-full text-xs font-bold bg-brand-50 text-brand-700 border border-brand-200 flex items-center gap-1.5">
+              <i class="fa-solid fa-stethoscope text-brand-600"></i> Doctor Registration
+            </span>
+          </div>
+
+          <div>
+            <!-- Stethoscope Icon -->
+            <div class="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 border border-brand-100 flex items-center justify-center text-3xl shadow-sm mb-6 group-hover:scale-110 group-hover:bg-brand-600 group-hover:text-white transition-all duration-300">
+              <i class="fa-solid fa-stethoscope"></i>
+            </div>
+
+            <!-- Title & Description -->
+            <h2 class="text-2xl lg:text-3xl font-extrabold text-slate-900 mb-3 tracking-tight">
+              Doctor Portal
+            </h2>
+            <p class="text-slate-600 leading-relaxed text-sm lg:text-base mb-6">
+              Create your physician profile to manage your department's live OPD queues, call tokens with automated audio chimes, inspect pre-visit AI clinical intake drafts, and broadcast emergency alerts.
+            </p>
+
+            <!-- Feature Checklist (Exact requirements) -->
+            <div class="bg-slate-50/80 rounded-2xl p-5 border border-slate-100 mb-8 space-y-3.5 text-sm">
+              <div class="flex items-start gap-3">
+                <i class="fa-solid fa-circle-check text-brand-500 mt-1 flex-shrink-0 text-base"></i>
+                <span class="text-slate-700 font-medium">
+                  <strong>View OPD Patient Queues & tokens:</strong> Filter by your specific specialization and hospital with live token status progression.
+                </span>
+              </div>
+              <div class="flex items-start gap-3">
+                <i class="fa-solid fa-circle-check text-brand-500 mt-1 flex-shrink-0 text-base"></i>
+                <span class="text-slate-700 font-medium">
+                  <strong>Emergency alerts & red flags:</strong> Monitor city trauma feeds, elevated patient risk levels, and high blood pressure/cardiac alerts.
+                </span>
+              </div>
+              <div class="flex items-start gap-3">
+                <i class="fa-solid fa-circle-check text-brand-500 mt-1 flex-shrink-0 text-base"></i>
+                <span class="text-slate-700 font-medium">
+                  <strong>Access AI Case-Taking Drafts during visits:</strong> Review structured patient symptom drafts prepared by the voice assistant before stepping into consult.
+                </span>
+              </div>
+              <div class="flex items-start gap-3">
+                <i class="fa-solid fa-circle-check text-brand-500 mt-1 flex-shrink-0 text-base"></i>
+                <span class="text-slate-700 font-medium">
+                  <strong>Doctor Schedule & Slot Controller:</strong> Update appointment slots on-the-fly and toggle your live clinical availability.
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Actions: Primary button opens Create Account -->
+          <div class="space-y-3">
+            <a href="doctor-login.html?mode=register" class="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-base shadow-lg shadow-brand-600/25 transition-all duration-200 group-hover:translate-x-0.5">
+              <span>Continue as doctor</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </a>
+            <div class="flex items-center justify-between text-xs px-2 text-slate-500 font-medium">
+              <span>Opens Doctor Account Registration</span>
+              <a href="doctor-login.html?mode=login" class="text-brand-600 hover:underline">Doctor Sign In</a>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- LIVE TOKEN TICKER BAR -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="flex h-3 w-3 relative">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+          </span>
+          <span class="text-xs uppercase font-bold tracking-wider text-slate-500">Live Lucknow OPD Ticker:</span>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-3 text-xs">
+          <span class="bg-slate-100 text-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 font-mono">
+            <strong>Medanta Card:</strong> #101 <span class="text-emerald-600 font-bold ml-1">● In Consult</span>
+          </span>
+          <span class="bg-slate-100 text-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 font-mono">
+            <strong>KGMU Gen Med:</strong> #103 <span class="text-emerald-600 font-bold ml-1">● In Consult</span>
+          </span>
+          <span class="bg-slate-100 text-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 font-mono">
+            <strong>SGPGI Neuro:</strong> #104 <span class="text-amber-600 font-bold ml-1">● Next</span>
+          </span>
+          <span class="bg-slate-100 text-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 font-mono">
+            <strong>RMLIMS Obs:</strong> #105 <span class="text-slate-500 font-bold ml-1">● Waiting</span>
+          </span>
+        </div>
+        <button type="button" onclick="MedBookSupabase.playHospitalChime()" class="text-xs text-brand-600 hover:text-brand-700 font-bold flex items-center gap-1.5 px-3 py-1.5 bg-brand-50 rounded-lg">
+          <i class="fa-solid fa-volume-high"></i> Test OPD Chime
+        </button>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- LUCKNOW HOSPITALS NETWORK SECTION -->
+  <section id="hospitals" class="py-20 bg-white border-y border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      
+      <div class="flex flex-col md:flex-row md:items-end justify-between mb-12">
+        <div>
+          <div class="inline-flex items-center gap-2 text-teal-600 font-bold text-xs uppercase tracking-wider mb-2">
+            <i class="fa-solid fa-hospital"></i> Connected Medical Centers
+          </div>
+          <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+            Integrated Hospitals of Lucknow
+          </h2>
+          <p class="text-slate-600 mt-2 max-w-2xl">
+            Real-time OPD token feeds, specialty bed availability, and unified emergency response across Lucknow's premier institutions.
+          </p>
+        </div>
+        <div class="mt-4 md:mt-0 flex gap-2">
+          <span class="text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+            <i class="fa-solid fa-location-dot text-rose-500 mr-1"></i> Lucknow Municipal Region
+          </span>
+        </div>
+      </div>
+
+      <!-- Hospital Cards Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="hospitalsGrid">
+        <!-- Rendered dynamically from MEDBOOK_DATA -->
+      </div>
+
+    </div>
+  </section>
+
+  <!-- EXPANDED MEDICAL SPECIALIZATIONS DIRECTORY -->
+  <section id="specializations" class="py-20 bg-slate-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      
+      <div class="text-center max-w-3xl mx-auto mb-16">
+        <div class="inline-flex items-center gap-2 text-brand-600 font-bold text-xs uppercase tracking-wider mb-2">
+          <i class="fa-solid fa-stethoscope"></i> Multi-Disciplinary Departments
+        </div>
+        <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+          14+ Specialized Clinical Departments
+        </h2>
+        <p class="text-slate-600 mt-3">
+          Find verified medical specialists in Lucknow, view their active OPD hours, and book instant queue tokens.
+        </p>
+      </div>
+
+      <!-- Specializations Grid -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-4" id="specializationsGrid">
+        <!-- Populated dynamically via JS -->
+      </div>
+
+    </div>
+  </section>
+
+  <!-- FEATURED DOCTORS PREVIEW SECTION -->
+  <section id="doctors" class="py-20 bg-white border-t border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      
+      <div class="flex flex-col md:flex-row md:items-end justify-between mb-12">
+        <div>
+          <div class="inline-flex items-center gap-2 text-teal-600 font-bold text-xs uppercase tracking-wider mb-2">
+            <i class="fa-solid fa-user-doctor"></i> Medical Faculty & Clinicians
+          </div>
+          <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+            Verified Doctors in Lucknow
+          </h2>
+          <p class="text-slate-600 mt-2 max-w-2xl">
+            Browse specialists by hospital and department. Slots are synchronized dynamically with Supabase when updated by clinicians.
+          </p>
+        </div>
+        <div class="mt-4 md:mt-0">
+          <a href="patient-login.html?mode=register" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 font-bold text-sm transition">
+            <span>Register & Book Doctor</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </a>
+        </div>
+      </div>
+
+      <!-- Doctor Cards Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="doctorsPreviewGrid">
+        <!-- Injected dynamically -->
+      </div>
+
+    </div>
+  </section>
+
+  <!-- LUCKNOW EMERGENCY & TRAUMA CONTACTS -->
+  <section id="emergency" class="py-20 bg-gradient-to-br from-red-900 via-slate-900 to-slate-950 text-white relative overflow-hidden">
+    <!-- Ambient Red Glow -->
+    <div class="absolute -top-32 -left-32 w-96 h-96 bg-red-600/20 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute -bottom-32 -right-32 w-96 h-96 bg-rose-600/20 rounded-full blur-3xl pointer-events-none"></div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      
+      <div class="max-w-3xl mb-12">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/20 border border-red-500/30 text-red-300 text-xs font-bold uppercase tracking-wider mb-3">
+          <i class="fa-solid fa-truck-medical text-red-400"></i> Critical Response & Trauma Desk
+        </div>
+        <h2 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white mb-4">
+          Emergency Hospital Contacts for Lucknow
+        </h2>
+        <p class="text-slate-300 text-base lg:text-lg leading-relaxed">
+          In case of severe chest pain, head injury, stroke, high-grade respiratory distress, or trauma, bypass standard queues and contact Lucknow’s emergency response teams directly.
+        </p>
+      </div>
+
+      <!-- Emergency Hotline Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-10">
+        
+        <div class="bg-white/10 backdrop-blur-md rounded-2xl p-6 border border-white/15 hover:border-red-400 transition">
+          <div class="w-12 h-12 rounded-xl bg-red-500 flex items-center justify-center text-white text-xl mb-4 pulse-ring">
+            <i class="fa-solid fa-phone-volume"></i>
+          </div>
+          <span class="text-xs uppercase tracking-wider text-red-300 font-bold">Statewide Emergency</span>
+          <h3 class="text-xl font-bold text-white mt-1">Dial 108 / 102</h3>
+          <p class="text-xs text-slate-300 mt-2">Free 24x7 Government Ambulance & Emergency Medical Dispatch.</p>
+          <a href="tel:108" class="mt-4 inline-flex items-center gap-2 text-xs font-bold text-red-300 hover:text-white uppercase tracking-wider">
+            Call 108 Now <i class="fa-solid fa-arrow-right"></i>
+          </a>
+        </div>
+
+        <div class="bg-white/10 backdrop-blur-md rounded-2xl p-6 border border-white/15 hover:border-red-400 transition">
+          <div class="w-12 h-12 rounded-xl bg-rose-600 flex items-center justify-center text-white text-xl mb-4">
+            <i class="fa-solid fa-hospital-user"></i>
+          </div>
+          <span class="text-xs uppercase tracking-wider text-red-300 font-bold">KGMU Trauma Center</span>
+          <h3 class="text-xl font-bold text-white mt-1">0522-2258880</h3>
+          <p class="text-xs text-slate-300 mt-2">Shah Mina Rd, Chowk. Level-1 Trauma care, Neurosurgery & Resuscitation.</p>
+          <a href="tel:05222258880" class="mt-4 inline-flex items-center gap-2 text-xs font-bold text-red-300 hover:text-white uppercase tracking-wider">
+            Call KGMU Trauma <i class="fa-solid fa-arrow-right"></i>
+          </a>
+        </div>
+
+        <div class="bg-white/10 backdrop-blur-md rounded-2xl p-6 border border-white/15 hover:border-red-400 transition">
+          <div class="w-12 h-12 rounded-xl bg-red-600 flex items-center justify-center text-white text-xl mb-4">
+            <i class="fa-solid fa-heart-pulse"></i>
+          </div>
+          <span class="text-xs uppercase tracking-wider text-red-300 font-bold">Medanta Emergency</span>
+          <h3 class="text-xl font-bold text-white mt-1">0522-4505050</h3>
+          <p class="text-xs text-slate-300 mt-2">Sushant Golf City. 24x7 Cath Lab, Stroke ICU & Cardiac Resuscitation.</p>
+          <a href="tel:05224505050" class="mt-4 inline-flex items-center gap-2 text-xs font-bold text-red-300 hover:text-white uppercase tracking-wider">
+            Call Medanta <i class="fa-solid fa-arrow-right"></i>
+          </a>
+        </div>
+
+        <div class="bg-white/10 backdrop-blur-md rounded-2xl p-6 border border-white/15 hover:border-red-400 transition">
+          <div class="w-12 h-12 rounded-xl bg-orange-600 flex items-center justify-center text-white text-xl mb-4">
+            <i class="fa-solid fa-square-h"></i>
+          </div>
+          <span class="text-xs uppercase tracking-wider text-red-300 font-bold">SGPGI Apex Emergency</span>
+          <h3 class="text-xl font-bold text-white mt-1">0522-2494000</h3>
+          <p class="text-xs text-slate-300 mt-2">Raebareli Rd. Super-specialty referrals, acute ICU & organ care.</p>
+          <a href="tel:05222494000" class="mt-4 inline-flex items-center gap-2 text-xs font-bold text-red-300 hover:text-white uppercase tracking-wider">
+            Call SGPGI <i class="fa-solid fa-arrow-right"></i>
+          </a>
+        </div>
+
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ABOUT & PLATFORM SECTION -->
+  <section id="about" class="py-20 bg-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+        <div>
+          <div class="inline-flex items-center gap-2 text-brand-600 font-bold text-xs uppercase tracking-wider mb-2">
+            <i class="fa-solid fa-circle-info"></i> About Medbook Platform
+          </div>
+          <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight mb-6">
+            Rethinking Hospital Waiting Rooms and Clinical Intake
+          </h2>
+          <p class="text-slate-600 text-base leading-relaxed mb-4">
+            Traditional hospital OPDs in Lucknow face extreme overcrowding, fragmented queues, and stressful waiting periods. Medbook bridges the gap between citizens and medical professionals through synchronized technology.
+          </p>
+          <p class="text-slate-600 text-base leading-relaxed mb-6">
+            With privacy-protected digital queues, voice-powered AI intake, and instant consultation summaries, Medbook ensures that every patient consultation begins with structured clarity, while keeping personal medical data completely confidential.
+          </p>
+          <div class="grid grid-cols-2 gap-4 text-sm font-semibold text-slate-700">
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-check text-teal-600"></i> Zero Overcrowded Queues
+            </div>
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-check text-teal-600"></i> Privacy-Safe Token Boards
+            </div>
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-check text-teal-600"></i> AI Clinical Drafts
+            </div>
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-check text-teal-600"></i> Connected Supabase Backend
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-gradient-to-br from-brand-50 to-teal-50 rounded-3xl p-8 border border-slate-200 shadow-md">
+          <h3 class="text-xl font-bold text-slate-900 mb-4">Get Started with Medbook</h3>
+          <div class="space-y-4">
+            <a href="patient-login.html?mode=register" class="block p-4 rounded-2xl bg-white border border-teal-200 hover:border-teal-400 hover:shadow-md transition">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h4 class="font-bold text-slate-900">Are you a patient?</h4>
+                  <p class="text-xs text-slate-500">Create an account to book slots & track tokens.</p>
+                </div>
+                <span class="text-teal-600 font-bold text-sm">Register as Patient &rarr;</span>
+              </div>
+            </a>
+            <a href="doctor-login.html?mode=register" class="block p-4 rounded-2xl bg-white border border-brand-200 hover:border-brand-400 hover:shadow-md transition">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h4 class="font-bold text-slate-900">Are you a doctor or clinic?</h4>
+                  <p class="text-xs text-slate-500">Register your doctor profile to manage OPD queues.</p>
+                </div>
+                <span class="text-brand-600 font-bold text-sm">Register as Doctor &rarr;</span>
+              </div>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="bg-slate-900 text-slate-400 py-12 border-t border-slate-800 text-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
+        <div>
+          <div class="flex items-center gap-2 text-white font-extrabold text-xl mb-3">
+            <i class="fa-solid fa-square-plus text-teal-400"></i> Medbook
+          </div>
+          <p class="text-xs text-slate-400 leading-relaxed mb-3">
+            Unified Hospital Appointment & Smart OPD Management Network for the City of Lucknow, Uttar Pradesh.
+          </p>
+          <p class="text-[11px] text-slate-500">
+            Connecting KGMU, SGPGI, Medanta, Apollomedics, RMLIMS, Sahara & Era's.
+          </p>
+        </div>
+        <div>
+          <h4 class="text-white font-bold text-xs uppercase tracking-wider mb-3">Quick Navigation</h4>
+          <ul class="space-y-2 text-xs">
+            <li><a href="#doctors" class="hover:text-white transition">Lucknow Doctors</a></li>
+            <li><a href="#hospitals" class="hover:text-white transition">Connected Hospitals</a></li>
+            <li><a href="#specializations" class="hover:text-white transition">Specializations</a></li>
+            <li><a href="#emergency" class="hover:text-white transition text-rose-400">Emergency Desk 108</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="text-white font-bold text-xs uppercase tracking-wider mb-3">Account Registration</h4>
+          <ul class="space-y-2 text-xs">
+            <li><a href="patient-login.html?mode=register" class="hover:text-white transition text-teal-400">Patient Create Account</a></li>
+            <li><a href="doctor-login.html?mode=register" class="hover:text-white transition text-indigo-400">Doctor Create Account</a></li>
+            <li><a href="patient-login.html?mode=login" class="hover:text-white transition">Patient Sign In</a></li>
+            <li><a href="doctor-login.html?mode=login" class="hover:text-white transition">Doctor Sign In</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="text-white font-bold text-xs uppercase tracking-wider mb-3">Emergency Helpdesk</h4>
+          <p class="text-xs text-slate-300 font-semibold mb-1">State Ambulance: 108 / 102</p>
+          <p class="text-xs text-slate-400 mb-1">KGMU Trauma: 0522-2258880</p>
+          <p class="text-xs text-slate-400 mb-1">Medanta Desk: 0522-4505050</p>
+          <p class="text-xs text-slate-400">SGPGI Helpline: 0522-2494000</p>
+        </div>
+      </div>
+      <div class="border-t border-slate-800 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
+        <p>&copy; 2026 Medbook Health System. Designed for Lucknow Healthcare Infrastructure.</p>
+        <p class="flex items-center gap-3">
+          <span>Privacy Guaranteed</span>
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- SCRIPT FILES -->
+  <script src="data.js"></script>
+  <script src="supabase.js"></script>
+  <script>
+    // Mobile Drawer Toggle
+    const mobileBtn = document.getElementById('mobileMenuBtn');
+    const mobileDrawer = document.getElementById('mobileMenuDrawer');
+    if (mobileBtn && mobileDrawer) {
+      mobileBtn.addEventListener('click', () => {
+        mobileDrawer.classList.toggle('hidden');
+      });
+    }
+
+    // Render Hospitals Grid
+    function renderHospitals() {
+      const grid = document.getElementById('hospitalsGrid');
+      if (!grid || !window.MEDBOOK_DATA) return;
+
+      const hospitals = window.MEDBOOK_DATA.hospitals || [];
+      grid.innerHTML = hospitals.map(h => `
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-lg transition-all p-6 flex flex-col justify-between group">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                ${h.tag}
+              </span>
+              <span class="text-xs font-bold text-amber-600 flex items-center gap-1">
+                <i class="fa-solid fa-star text-amber-500"></i> ${h.rating}
+              </span>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 group-hover:text-brand-600 transition mb-1">${h.name}</h3>
+            <p class="text-xs text-slate-500 flex items-center gap-1.5 mb-3">
+              <i class="fa-solid fa-location-dot text-rose-500 flex-shrink-0"></i> ${h.location}
+            </p>
+            <div class="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5 mb-4 border border-slate-100">
+              <div class="flex justify-between text-slate-600">
+                <span>OPD Hours:</span>
+                <span class="font-semibold text-slate-800">${h.opdTimings}</span>
+              </div>
+              <div class="flex justify-between text-slate-600">
+                <span>Emergency Desk:</span>
+                <span class="font-bold text-red-600">${h.emergencyPhone}</span>
+              </div>
+              <div class="flex justify-between text-slate-600">
+                <span>Available Beds:</span>
+                <span class="font-bold text-emerald-600">${h.bedsAvailable} Beds Live</span>
+              </div>
+            </div>
+          </div>
+          <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+            <a href="patient-login.html?mode=register" class="text-xs font-bold text-teal-600 hover:text-teal-700 flex items-center gap-1">
+              Book OPD Slot <i class="fa-solid fa-arrow-right text-[10px]"></i>
+            </a>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Render Specializations
+    function renderSpecializations() {
+      const grid = document.getElementById('specializationsGrid');
+      if (!grid || !window.MEDBOOK_DATA) return;
+
+      const specs = window.MEDBOOK_DATA.specializations || [];
+      grid.innerHTML = specs.map(s => `
+        <a href="patient-login.html?mode=register" class="bg-white rounded-2xl p-4 border border-slate-200/90 text-center hover:border-teal-500 hover:shadow-md transition group block">
+          <div class="w-11 h-11 mx-auto rounded-xl bg-slate-50 group-hover:bg-teal-500 group-hover:text-white text-slate-700 flex items-center justify-center text-lg transition duration-200 mb-2.5">
+            <i class="fa-solid ${s.icon}"></i>
+          </div>
+          <h4 class="text-xs font-bold text-slate-800 group-hover:text-teal-600 transition leading-snug">${s.name}</h4>
+        </a>
+      `).join('');
+    }
+
+    // Render Doctors Preview
+    function renderDoctorsPreview() {
+      const grid = document.getElementById('doctorsPreviewGrid');
+      if (!grid || !window.MEDBOOK_DATA) return;
+
+      const doctors = (window.MedBookSupabase ? window.MedBookSupabase.getDoctors() : window.MEDBOOK_DATA.doctors).slice(0, 6);
+      grid.innerHTML = doctors.map(doc => `
+        <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between">
+          <div class="flex items-start gap-4 mb-4">
+            <img src="${doc.avatar}" alt="${doc.name}" class="w-14 h-14 rounded-2xl object-cover border border-slate-100 flex-shrink-0" />
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 border border-teal-100">
+                ${doc.department}
+              </span>
+              <h3 class="text-base font-bold text-slate-900 mt-1">${doc.name}</h3>
+              <p class="text-xs text-slate-500">${doc.degrees}</p>
+              <p class="text-xs font-medium text-slate-600 mt-1 flex items-center gap-1">
+                <i class="fa-solid fa-hospital text-slate-400 text-[11px]"></i> ${doc.hospital_name}
+              </p>
+            </div>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 text-xs mb-3 space-y-1">
+            <div class="flex justify-between text-slate-600">
+              <span>Experience:</span>
+              <span class="font-semibold text-slate-800">${doc.experience}</span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span>Today's Available Slots:</span>
+              <span class="font-bold text-emerald-600">${doc.slots ? doc.slots.length : 4} Slots</span>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+            <span class="text-xs font-bold text-slate-800">${doc.fee}</span>
+            <a href="patient-login.html?mode=register" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white transition">
+              Create Account to Book
+            </a>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      renderHospitals();
+      renderSpecializations();
+      renderDoctorsPreview();
+    });
+  </script>
+</body>
+</html>
